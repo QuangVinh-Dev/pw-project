@@ -1,0 +1,19 @@
+# Binaries & object files
+pw
+pw.exe
+*.o
+*.obj
+*.exe
+*.out
+
+# CMake build artifacts
+build/
+CMakeCache.txt
+CMakeFiles/
+
+# Editors & OS metadata
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
