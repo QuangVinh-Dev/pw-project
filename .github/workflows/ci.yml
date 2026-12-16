@@ -2,86 +2,268 @@ name: CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+env:
+  CMAKE_BUILD_TYPE: Release
 
 jobs:
   core:
-    runs-on: ubuntu-latest
+    name: Core (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
-      - name: Build CLI and shared library
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
-      - name: Run CLI tests
-        run: make test
-      - name: Run C ABI tests
-        run: |
-          g++ -std=c++17 -Wall -Wextra -Iinclude tests/test_c_api.cpp -Lbuild -lpw -Wl,-rpath,${{ github.workspace }}/build -o /tmp/test_c_api
-          /tmp/test_c_api
-      - name: Run Python binding tests
-        run: python3 tests/test_binding.py
+      - uses: lukka/get-cmake@latest
 
-  bindings-node:
+      # Unix steps (Linux and macOS)
+      - name: Configure (Unix)
+        if: runner.os != 'Windows'
+        run: cmake -B build -DCMAKE_BUILD_TYPE=${{ env.CMAKE_BUILD_TYPE }}
+      - name: Build (Unix)
+        if: runner.os != 'Windows'
+        run: cmake --build build --parallel
+      - name: Test C ABI (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            g++ -std=c++17 -Wall -Wextra -Iinclude tests/test_c_api.cpp \
+                build/libpw.dylib -o /tmp/test_c_api
+          else
+            g++ -std=c++17 -Wall -Wextra -Iinclude tests/test_c_api.cpp \
+                build/libpw.so.1.0.0 -o /tmp/test_c_api
+          fi
+          LD_LIBRARY_PATH=build DYLD_LIBRARY_PATH=build /tmp/test_c_api
+      - name: Test CLI (Unix)
+        if: runner.os != 'Windows'
+        run: cd build && bash ../tests/test.sh
+      - name: Test Python binding (Unix)
+        if: runner.os != 'Windows'
+        run: LD_LIBRARY_PATH=build DYLD_LIBRARY_PATH=build python3 tests/test_binding.py
+
+      # Windows steps
+      - name: Configure (Windows)
+        if: runner.os == 'Windows'
+        run: cmake -B build -DCMAKE_BUILD_TYPE=${{ env.CMAKE_BUILD_TYPE }}
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        run: cmake --build build --config Release --parallel
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cd build\Release
+          $env:PATH = "$PWD;$env:PATH"
+          .\pw.exe
+          .\pw.exe -l 32
+          .\pw.exe --pin
+          .\pw.exe --help
+
+  binding-python:
+    name: Python binding
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: lukka/get-cmake@latest
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('bindings/python/**') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+      - name: Build library
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+      - name: Test
+        run: LD_LIBRARY_PATH=build DYLD_LIBRARY_PATH=build python3 tests/test_binding.py
+
+  binding-node:
+    name: Node.js binding
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lukka/get-cmake@latest
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
-      - run: cd bindings/node && npm install && npm test
+          cache: 'npm'
+          cache-dependency-path: bindings/node/package-lock.json
+      - name: Build library
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+      - name: Install + test
+        working-directory: bindings/node
+        run: |
+          npm install --build-from-source
+          npm test
         env:
-          CXXFLAGS: "-std=gnu++17 -fpermissive"
           LD_LIBRARY_PATH: ${{ github.workspace }}/build
+          DYLD_LIBRARY_PATH: ${{ github.workspace }}/build
+          CXXFLAGS: "-std=gnu++17 -fpermissive"
 
-  bindings-java:
+  binding-java:
+    name: Java binding
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: lukka/get-cmake@latest
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
-      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
-      - run: cd bindings/java && mvn compile
-      - run: cd bindings/java && mvn exec:java -Dexec.mainClass="com.pw.TestPw"
+          cache: 'maven'
+      - name: Build library
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+      - name: Compile + test
+        working-directory: bindings/java
+        run: |
+          mvn -B compile
+          mvn -B exec:java -Dexec.mainClass="com.pw.TestPw"
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/build
+          DYLD_LIBRARY_PATH: ${{ github.workspace }}/build
 
-  bindings-go:
+  binding-go:
+    name: Go binding
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: lukka/get-cmake@latest
       - uses: actions/setup-go@v5
         with:
           go-version: '1.21'
-      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
-      - run: cd bindings/go && go test -v
+          cache-dependency-path: bindings/go/go.mod
+      - name: Build library
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+      - name: Test
+        working-directory: bindings/go
+        run: go test -v
         env:
           CGO_LDFLAGS: "-L${{ github.workspace }}/build -lpw"
           CGO_CFLAGS: "-I${{ github.workspace }}/include"
           LD_LIBRARY_PATH: ${{ github.workspace }}/build
+          DYLD_LIBRARY_PATH: ${{ github.workspace }}/build
 
-  bindings-rust:
+  binding-rust:
+    name: Rust binding
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: lukka/get-cmake@latest
       - uses: dtolnay/rust-toolchain@stable
-      - run: sudo apt-get update && sudo apt-get install -y libclang-dev
-      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
-      - run: cd bindings/rust && cargo test
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: bindings/rust
+      - name: Install libclang
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libclang-dev
+      - name: Build library
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+      - name: Test
+        working-directory: bindings/rust
+        run: cargo test
         env:
+          RUSTFLAGS: "-L ${{ github.workspace }}/build"
           LD_LIBRARY_PATH: ${{ github.workspace }}/build
+          DYLD_LIBRARY_PATH: ${{ github.workspace }}/build
 
-  bindings-csharp:
+  binding-csharp:
+    name: C# binding
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: lukka/get-cmake@latest
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
-      - run: cd bindings/csharp && dotnet run
+      - name: Cache NuGet
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('bindings/csharp/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+      - name: Build library
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+      - name: Run
+        working-directory: bindings/csharp
+        run: dotnet run
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/build
+          DYLD_LIBRARY_PATH: ${{ github.workspace }}/build
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang-format
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format
+      - name: Check formatting
+        run: |
+          if [ -f .clang-format ]; then
+            clang-format --dry-run --Werror src/*.cpp include/*.h
+          else
+            echo "No .clang-format, skipping"
+          fi
+
+  release:
+    name: Release
+    needs:
+      - core
+      - binding-python
+      - binding-node
+      - binding-java
+      - binding-go
+      - binding-rust
+      - binding-csharp
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lukka/get-cmake@latest
+      - name: Build
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp build/pw dist/
+          cp build/libpw.so.1.0.0 dist/
+          cp include/pw.h dist/
+          tar czf pw-linux-x86_64.tar.gz -C dist .
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: pw-linux-x86_64.tar.gz
+          generate_release_notes: true
