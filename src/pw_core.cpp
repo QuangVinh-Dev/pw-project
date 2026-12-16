@@ -19,6 +19,7 @@
 #include <vector>
 
 #ifdef _WIN32
+    #define NOMINMAX  
     #include <windows.h>
     #include <bcrypt.h>
     #ifdef _MSC_VER
