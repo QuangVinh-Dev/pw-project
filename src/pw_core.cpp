@@ -19,7 +19,9 @@
 #include <vector>
 
 #ifdef _WIN32
-    #define NOMINMAX  
+    /* NOMINMAX được define qua CMake (target_compile_definitions)
+     * → không cần #define trong code. Tránh warning "redefined"
+     * khi MinGW đã define sẵn trong os_defines.h. */
     #include <windows.h>
     #include <bcrypt.h>
     #ifdef _MSC_VER
@@ -61,11 +63,10 @@ void random_bytes(void* buf, size_t n) {
 }
 
 /* ── Rejection sampling (chống modulo bias) ─────────────── */
-size_t random_below(size_t n) {
+static size_t random_below(size_t n) {
     if (n == 0) throw std::invalid_argument("random_below(0)");
 
-    constexpr uint64_t RANGE =
-        static_cast<uint64_t>(std::numeric_limits<uint32_t>::max()) + 1;
+    constexpr uint64_t RANGE = static_cast<uint64_t>(UINT32_MAX) + 1ULL;
     const uint64_t limit = RANGE - (RANGE % n);
 
     uint32_t r;
