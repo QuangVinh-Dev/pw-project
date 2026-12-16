@@ -46,9 +46,12 @@ jobs:
       - name: Test C ABI (Unix)
         if: runner.os != 'Windows'
         run: |
-          # Link via -Lbuild -lpw (dùng SONAME, portable)
-          g++ -std=c++17 -Wall -Wextra -Iinclude -Lbuild -lpw \
-              tests/test_c_api.cpp -o /tmp/test_c_api
+          # FIX: -Lbuild -lpw PHẢI đứng SAU source file
+          # GNU ld xử lý trái→phải: lib trước source → bị drop → undefined reference
+          g++ -std=c++17 -Wall -Wextra -Iinclude \
+              tests/test_c_api.cpp \
+              -Lbuild -lpw \
+              -o /tmp/test_c_api
           LD_LIBRARY_PATH=$PWD/build DYLD_LIBRARY_PATH=$PWD/build /tmp/test_c_api
 
       - name: Test CLI (Unix)
@@ -155,9 +158,7 @@ jobs:
       - name: Compile + test
         working-directory: bindings/java
         run: |
-          # FIX: test-compile để compile cả src/test/java/TestPw.java
           mvn -B test-compile
-          # FIX: classpathScope=test để exec:java thấy TestPw.class
           mvn -B exec:java -Dexec.mainClass="com.pw.TestPw" -Dexec.classpathScope=test
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/build
@@ -208,7 +209,6 @@ jobs:
 
       - name: Build + install library
         run: |
-          # FIX: bindgen đọc /usr/local/include/pw.h → phải install global
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib
           cmake --build build --parallel
           sudo cmake --install build
