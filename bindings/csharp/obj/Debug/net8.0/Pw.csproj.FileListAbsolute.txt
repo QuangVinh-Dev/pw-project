@@ -1,0 +1,15 @@
+/home/qvinh/Workspace/pw-project/bindings/csharp/obj/Debug/net8.0/Pw.GeneratedMSBuildEditorConfig.editorconfig
+/home/qvinh/Workspace/pw-project/bindings/csharp/obj/Debug/net8.0/Pw.AssemblyInfoInputs.cache
+/home/qvinh/Workspace/pw-project/bindings/csharp/obj/Debug/net8.0/Pw.AssemblyInfo.cs
+/home/qvinh/Workspace/pw-project/bindings/csharp/obj/Debug/net8.0/Pw.csproj.CoreCompileInputs.cache
+/home/qvinh/Workspace/pw-project/bindings/csharp/bin/Debug/net8.0/Pw
+/home/qvinh/Workspace/pw-project/bindings/csharp/bin/Debug/net8.0/Pw.deps.json
+/home/qvinh/Workspace/pw-project/bindings/csharp/bin/Debug/net8.0/Pw.runtimeconfig.json
+/home/qvinh/Workspace/pw-project/bindings/csharp/bin/Debug/net8.0/Pw.dll
+/home/qvinh/Workspace/pw-project/bindings/csharp/bin/Debug/net8.0/Pw.pdb
+/home/qvinh/Workspace/pw-project/bindings/csharp/obj/Debug/net8.0/Pw.sourcelink.json
+/home/qvinh/Workspace/pw-project/bindings/csharp/obj/Debug/net8.0/Pw.dll
+/home/qvinh/Workspace/pw-project/bindings/csharp/obj/Debug/net8.0/refint/Pw.dll
+/home/qvinh/Workspace/pw-project/bindings/csharp/obj/Debug/net8.0/Pw.pdb
+/home/qvinh/Workspace/pw-project/bindings/csharp/obj/Debug/net8.0/Pw.genruntimeconfig.cache
+/home/qvinh/Workspace/pw-project/bindings/csharp/obj/Debug/net8.0/ref/Pw.dll

@@ -1,0 +1,1 @@
+/home/qvinh/Workspace/pw-project/bindings/rust/target/debug/libpw_native.rlib: /home/qvinh/Workspace/pw-project/bindings/rust/build.rs /home/qvinh/Workspace/pw-project/bindings/rust/src/bindings.rs /home/qvinh/Workspace/pw-project/bindings/rust/src/lib.rs /home/qvinh/Workspace/pw-project/include/pw.h

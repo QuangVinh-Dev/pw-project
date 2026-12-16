@@ -1,0 +1,14 @@
+{
+  "name": "pw-native",
+  "version": "1.0.0",
+  "description": "Native Node.js binding for libpw",
+  "main": "pw.js",
+  "scripts": {
+    "test": "node test.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "ffi-napi": "^4.0.3",
+    "ref-napi": "^3.0.3"
+  }
+}

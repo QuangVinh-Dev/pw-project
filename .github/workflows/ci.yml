@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build CLI and shared library
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
+      - name: Run CLI tests
+        run: make test
+      - name: Run C ABI tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Iinclude tests/test_c_api.cpp -Lbuild -lpw -Wl,-rpath,${{ github.workspace }}/build -o /tmp/test_c_api
+          /tmp/test_c_api
+      - name: Run Python binding tests
+        run: python3 tests/test_binding.py
+
+  bindings-node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
+      - run: cd bindings/node && npm install && npm test
+        env:
+          CXXFLAGS: "-std=gnu++17 -fpermissive"
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build
+
+  bindings-java:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
+      - run: cd bindings/java && mvn compile
+      - run: cd bindings/java && mvn exec:java -Dexec.mainClass="com.pw.TestPw"
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build
+
+  bindings-go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
+      - run: cd bindings/go && go test -v
+        env:
+          CGO_LDFLAGS: "-L${{ github.workspace }}/build -lpw"
+          CGO_CFLAGS: "-I${{ github.workspace }}/include"
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build
+
+  bindings-rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: sudo apt-get update && sudo apt-get install -y libclang-dev
+      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
+      - run: cd bindings/rust && cargo test
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build
+
+  bindings-csharp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
+      - run: cd bindings/csharp && dotnet run
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build

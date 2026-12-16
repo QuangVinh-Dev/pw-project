@@ -155,6 +155,21 @@ bash tests/test.sh
 
 ---
 
+## Bindings cho nhiều ngôn ngữ
+
+| Ngôn ngữ | Thư mục | Test |
+|---|---|---|
+| Python | `bindings/python/` | `python3 tests/test_binding.py` |
+| Node.js | `bindings/node/` | `cd bindings/node && npm test` |
+| Java | `bindings/java/` | `cd bindings/java && mvn compile` |
+| Go | `bindings/go/` | `cd bindings/go && go test` |
+| Rust | `bindings/rust/` | `cd bindings/rust && cargo test` |
+| C# | `bindings/csharp/` | `cd bindings/csharp && dotnet run` |
+
+> Chạy test Java sau khi compile: `cd bindings/java && mvn exec:java -Dexec.mainClass="com.pw.TestPw"`. Nếu chạy ở môi trường chưa cài `/usr/local/lib/libpw.so`, set `LD_LIBRARY_PATH=$(pwd)/build`.
+
+---
+
 ## Yêu cầu
 
 - Trình biên dịch hỗ trợ **C++17**:

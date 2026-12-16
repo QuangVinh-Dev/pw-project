@@ -1,0 +1,12 @@
+[package]
+name = "pw-native"
+version = "1.0.0"
+edition = "2021"
+description = "Native Rust FFI binding for libpw"
+license = "MIT"
+
+[lib]
+crate-type = ["rlib"]
+
+[build-dependencies]
+bindgen = "0.69"
